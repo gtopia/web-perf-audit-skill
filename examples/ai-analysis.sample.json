@@ -1,0 +1,85 @@
+{
+  "executive_summary": "本地测试页的核心瓶颈是首屏 3.6MB 未压缩 PNG 主图与 276KB 同步阻塞 CSS/JS，实验室 LCP p75 达 21.45s（差档），FCP 2.25s（需改进）。先消除渲染阻塞与主图交付，预计 LCP 降低 12–18s、FCP 降低 0.8–1.5s；本报告无 CrUX 真实用户数据，结论为实验室推断。",
+  "top_bottlenecks": [
+    {
+      "title": "首屏主图体积与格式失控",
+      "metric": "LCP 21.45s（实验室 p75）",
+      "impact": "hero.png 3.61MB，Lighthouse 估算可省 3.41MB，Slow 4G 模拟下需多个 RTT",
+      "gain": "预计 LCP 降低 12–18s",
+      "rule_ids": ["WPERF-METRIC-01", "WPERF-IMG-02", "WPERF-IMG-06", "WPERF-PRIO-01"]
+    },
+    {
+      "title": "同步阻塞 CSS/JS 卡住首次绘制",
+      "metric": "FCP 2.25s",
+      "impact": "blocking.js 193.4KB 阻塞 1.65s，blocking.css 82.7KB 阻塞 901ms",
+      "gain": "预计 FCP 降低 0.8–1.5s",
+      "rule_ids": ["WPERF-CRP-01", "WPERF-CRP-04", "WPERF-CRP-03"]
+    },
+    {
+      "title": "字体与图片基础卫生缺失",
+      "metric": "CLS 0.063 / 总传输 4.06MB",
+      "impact": "TTF 字体缺 font-display/WOFF2/unicode-range，3 张图片无尺寸，文本未压缩且无缓存头",
+      "gain": "预计总传输减少 70–85%，CLS 降低 0.03–0.06",
+      "rule_ids": ["WPERF-FONT-02", "WPERF-FONT-03", "WPERF-IMG-01", "WPERF-NET-02", "WPERF-NET-03"]
+    }
+  ],
+  "clusters": [
+    {
+      "title": "首屏主图交付（LCP 主因）",
+      "conclusion": "LCP 元素是 /assets/hero.png，3.6MB PNG 且未加 fetchpriority 高优先级提示，在 Slow 4G 模拟下成为决定性瓶颈。",
+      "rule_ids": ["WPERF-METRIC-01", "WPERF-IMG-02", "WPERF-IMG-03", "WPERF-IMG-05", "WPERF-IMG-06", "WPERF-PRIO-01", "WPERF-PRIO-06"],
+      "evidence": [
+        "LCP p75 = 21452.6 ms（良好阈值 ≤2500 ms）",
+        "LCP 元素: <img src=\"/assets/hero.png\">；fetchpriority=high should be applied",
+        "image-delivery-insight: hero.png 资源 3.61 MB，预计可省 3.41 MB",
+        "静态探针采样最大图片 2.86 MB，无 srcset，无 preload"
+      ],
+      "root_cause": "首屏主图以 1400×900 随机 PNG 直出，未按显示尺寸重编码为 WebP/AVIF，也未在 HTML 中声明高优先级发现路径；Lantern 模拟下带宽被该单资源占满。",
+      "fix": "1) 构建期按显示尺寸生成 AVIF/WebP 与多尺寸变体，首屏主图建议压到 <150KB；2) 用 <picture> 提供回退并给 <img> 加 width/height 与 fetchpriority=\"high\"；3) 在 <head> 加 <link rel=\"preload\" as=\"image\" fetchpriority=\"high\" href=\"/assets/hero.avif\">。\n\n```html\n<link rel=\"preload\" as=\"image\" fetchpriority=\"high\" href=\"/assets/hero-800.avif\">\n<picture>\n  <source type=\"image/avif\" srcset=\"/assets/hero-400.avif 400w, /assets/hero-800.avif 800w\" sizes=\"(max-width: 800px) 100vw, 800px\">\n  <img src=\"/assets/hero-800.webp\" width=\"800\" height=\"514\" fetchpriority=\"high\" alt=\"首屏主图\">\n</picture>\n```",
+      "gain": "预计 LCP 降低 12–18s（Slow 4G 模拟档）；真实用户收益需 CrUX/RUM 验证",
+      "verify": "同口径冷缓存重跑 3 轮，确认 LCP p75 降到 2.5s 内、hero 图片 transferSize <150KB、lcp-discovery-insight 全绿",
+      "protection": "保持首屏图片视觉比例与 alt 文案不变；不改动业务图片内容"
+    },
+    {
+      "title": "关键渲染路径被同步资源阻塞",
+      "conclusion": "blocking.css 与 blocking.js 位于 <head> 且无 async/defer，合计阻塞约 2.55s，并形成 CSS→字体 的串行依赖链。",
+      "rule_ids": ["WPERF-CRP-01", "WPERF-CRP-02", "WPERF-CRP-03", "WPERF-CRP-04", "WPERF-JS-01", "WPERF-JS-08"],
+      "evidence": [
+        "blocking.js · 193.4 KB · 阻塞 1.65 s；blocking.css · 82.7 KB · 阻塞 901 ms",
+        "network-dependency-tree: 最长依赖链观测 296 ms（HTML → blocking.css → demo.ttf）",
+        "unused-javascript: 189.2 KB 未使用；unused-css-rules: 可省 83 KiB"
+      ],
+      "root_cause": "全站大样式表与未拆分的业务脚本同步放在 <head>，样式表又触发非首屏字体下载，导致首屏绘制前必须完成多轮串行下载与解析。",
+      "fix": "1) 非关键脚本加 defer，首屏不需要的模块改为 dynamic import；2) 内联首屏关键 CSS，其余样式异步加载或按路由拆分；3) 用 Tree-shaking / 代码分割剔除 189KB 未使用 JS。\n\n```html\n<link rel=\"stylesheet\" href=\"/assets/critical.css\">\n<script src=\"/assets/blocking.js\" defer></script>\n```",
+      "gain": "预计 FCP 降低 0.8–1.5s，TBT 降低 150–400ms",
+      "verify": "复测 render-blocking-insight 预计节省降至 <100ms、unused-javascript 接近 0、FCP <1.8s",
+      "protection": "确保依赖顺序（defer 保持声明顺序）；不得提前执行依赖 DOM 的初始化逻辑"
+    },
+    {
+      "title": "字体、图片尺寸与传输缓存基础卫生",
+      "conclusion": "自定义字体为 176KB TTF 且缺 font-display/WOFF2/unicode-range/size-adjust，3 张图片缺尺寸，文本资源无压缩与长缓存，CLS 0.063。",
+      "rule_ids": ["WPERF-FONT-02", "WPERF-FONT-03", "WPERF-FONT-04", "WPERF-FONT-06", "WPERF-FONT-07", "WPERF-IMG-01", "WPERF-IMG-04", "WPERF-NET-02", "WPERF-NET-03", "WPERF-CLS-05", "WPERF-CLS-06"],
+      "evidence": [
+        "@font-face 使用 truetype 格式，缺少 font-display、unicode-range、size-adjust",
+        "unsized-images: 3 张图片未声明尺寸；CLS 0.063",
+        "2 个文本资源未启用压缩；5/5 个静态资源缺少 Cache-Control",
+        "缺少 <meta name=\"viewport\">"
+      ],
+      "root_cause": "缺少前端资源交付规范：字体未做子集化与格式转换，图片未预留布局空间，服务器/CDN 未开启 Brotli 与不可变长缓存。",
+      "fix": "1) 字体转 WOFF2，加 font-display: swap、unicode-range 子集与 size-adjust 回退；2) 所有 <img> 补 width/height；3) CDN 开启 Brotli，带哈希静态资源设 Cache-Control: public, max-age=31536000, immutable；4) 补 viewport 与轻量 favicon。\n\n```css\n@font-face{font-family:'DemoSans';src:url('/assets/demo.woff2') format('woff2');font-display:swap;unicode-range:U+4E00-9FFF;}\n```",
+      "gain": "预计总传输减少 70–85%，CLS 降低 0.03–0.06，回访字节减少 50–90%",
+      "verify": "复测 font-display-insight、unsized-images、cache-insight 全绿，CLS ≤0.1，静态资源响应头含 Content-Encoding 与 immutable",
+      "protection": "字体视觉风格保持；viewport 不添加 user-scalable=no；favicon 替换需确认品牌一致性"
+    }
+  ],
+  "weekly_three": [
+    "把 hero.png 按显示尺寸重编码为 AVIF/WebP（<150KB）并加 fetchpriority 与 preload，预计单这一步 LCP 降 12–18s",
+    "给 blocking.js 加 defer、内联首屏关键 CSS 并拆掉 189KB 未使用 JS，解除 FCP 阻塞",
+    "开启 Brotli 与静态资源 immutable 长缓存；补图片 width/height、font-display: swap 与 viewport"
+  ],
+  "boundary_notes": [
+    "本次无 CrUX 真实用户数据，所有收益区间为实验室推断；请提供 PSI_API_KEY 或接入 web-vitals RUM 后复核 p75",
+    "对照站测量因本机 SSL 证书校验失败未完成，TTFB 结论仅基于本地回环服务，不代表线上网络",
+    "内联脚本长任务 1.04s 来自测试页人为循环；第三方脚本与 Service Worker 状态需人工确认"
+  ]
+}

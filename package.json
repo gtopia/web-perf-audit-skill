@@ -1,0 +1,18 @@
+{
+  "name": "web-perf-audit-skill",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web performance audit skill: local Lighthouse + HTTP/DOM probe + 68 WPERF-* rules + AI root-cause prescriptions",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "install:lh": "npm install --no-audit --no-fund",
+    "quality": "python3 scripts/quality_check.py"
+  },
+  "dependencies": {
+    "lighthouse": "^13.9.1",
+    "chrome-launcher": "^1.2.3"
+  }
+}

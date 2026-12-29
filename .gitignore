@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Node (lighthouse is installed at runtime, never committed)
+node_modules/
+package-lock.json
+
+# Generated audit artifacts
+/collect.json
+/probe.json
+/findings.json
+/ai-bundle.json
+/ai-analysis.json
+/ratchet.json
+/diff*.md
+/体检报告.md
+/体检报告.html
+/整改清单.md
+/audit/
+/tmp/
+
+# Distribution artifacts
+*.skill
+
+# Editors & OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local-only data (session state, temporary backups)
+.workbuddy/

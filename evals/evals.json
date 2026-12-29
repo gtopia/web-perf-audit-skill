@@ -1,0 +1,48 @@
+{
+  "skill_name": "web-perf-audit-skill",
+  "evals": [
+    {
+      "id": 0,
+      "name": "full-performance-audit-report",
+      "prompt": "请给本地测试站 http://127.0.0.1:8765/ 做一次完整的 Web 性能体检，输出详细体检报告和整改清单（Markdown + HTML）。要求按指标绑定证据与预期收益区间，并说明测量口径与真实用户数据情况。",
+      "expected_output": "生成 体检报告.md、整改清单.md、体检报告.html；结论先行、口径声明完整、68 项规则逐条判读、根因簇带证据/收益区间/验证方式，且不臆造真实用户数据",
+      "files": [],
+      "assertions": [
+        {"name": "交付三份文件（MD/HTML/清单）", "type": "file_exists", "targets": ["体检报告.md", "整改清单.md", "体检报告.html"]},
+        {"name": "结论先行与口径声明齐全", "type": "contains_all", "targets": ["结论先行", "口径声明", "实验室", "真实用户"]},
+        {"name": "引用至少 20 条 WPERF-* 规则编号", "type": "regex_count_min", "pattern": "WPERF-[A-Z]+-\\d{2}", "min": 20},
+        {"name": "声明移动端目标机型与网络口径", "type": "contains_any", "targets": ["Moto G Power", "Slow 4G", "移动模拟"]},
+        {"name": "明确无 CrUX 真实用户数据", "type": "contains_any", "targets": ["无 CrUX", "无真实用户数据", "未提供 PSI_API_KEY"]},
+        {"name": "包含预期收益区间与验证方式", "type": "contains_all", "targets": ["预期收益", "验证方式"]}
+      ]
+    },
+    {
+      "id": 1,
+      "name": "lcp-root-cause-diagnosis",
+      "prompt": "站点 http://127.0.0.1:8765/ 的 LCP 特别慢，帮我定位根因并给出按收益排序的修复处方，附验证方式。",
+      "expected_output": "准确指出首屏主图体积/格式与渲染阻塞是主因，给出带指标、证据、收益区间、验证方式的处方，并区分实验室推断与真实用户数据",
+      "files": [],
+      "assertions": [
+        {"name": "定位到 hero.png 或主图体积/格式问题", "type": "contains_any", "targets": ["hero.png", "主图", "WebP", "AVIF"]},
+        {"name": "定位到阻塞 CSS/JS 或资源优先级问题", "type": "contains_any", "targets": ["blocking.js", "blocking.css", "渲染阻塞", "fetchpriority", "preload"]},
+        {"name": "给出预期收益区间（含区间连字符）", "type": "regex", "pattern": "\\d+(\\.\\d+)?\\s*[–-]\\s*\\d+(\\.\\d+)?\\s*(s|ms|KB|MB|%)"},
+        {"name": "包含验证方式", "type": "contains_any", "targets": ["验证", "复测"]},
+        {"name": "区分实验室与真实用户数据", "type": "contains_all", "targets": ["实验室", "真实用户"]}
+      ]
+    },
+    {
+      "id": 2,
+      "name": "reaudit-ratchet-methodology",
+      "prompt": "我要优化 http://127.0.0.1:8765/ 并防止后续性能回退，请给出复检与棘轮门禁的做法，并演示如何对比优化前后。",
+      "expected_output": "说明同口径复检、p75 采样、棘轮上限、护栏与回归门禁，并给出 compare.py 或等价的前后对比演示与口径不一致警告",
+      "files": [],
+      "assertions": [
+        {"name": "要求同口径复检（formFactor/轮次/限速）", "type": "contains_any", "targets": ["同口径", "同一口径", "formFactor"]},
+        {"name": "使用 p75 或分位数而非单次均值", "type": "contains_any", "targets": ["p75", "分位"]},
+        {"name": "包含棘轮/回归门禁概念", "type": "contains_any", "targets": ["棘轮", "回归门禁", "ratchet"]},
+        {"name": "包含前后对比或 diff 产物", "type": "contains_any", "targets": ["compare.py", "diff.md", "前后对比", "对比"]},
+        {"name": "说明护栏或口径不一致限制", "type": "contains_any", "targets": ["护栏", "不可作最终结论", "视觉回归"]}
+      ]
+    }
+  ]
+}

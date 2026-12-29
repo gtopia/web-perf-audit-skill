@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Quality check
+        run: python3 scripts/quality_check.py
+
+      # No npm pre-install step: CI verifies collect.mjs auto-installs runtime deps on first audit.
+
+      - name: Generate fixtures
+        run: python3 examples/make_fixtures.py --out /tmp/wperf-fixtures
+
+      - name: Start local fixture servers
+        run: |
+          (cd /tmp/wperf-fixtures/slow-site && python3 -m http.server 8766 --bind 127.0.0.1) &
+          (cd /tmp/wperf-fixtures/fast-site && python3 -m http.server 8767 --bind 127.0.0.1) &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8766/ >/dev/null && curl -fsS http://127.0.0.1:8767/ >/dev/null; then
+              exit 0
+            fi
+            sleep 0.2
+          done
+          echo "fixture servers failed to start" >&2
+          exit 1
+
+      - name: Run audits on fixtures
+        run: |
+          python3 scripts/run_audit.py --url http://127.0.0.1:8766 --out-dir /tmp/wperf-before --runs 2 --allow-private
+          python3 scripts/analyze.py --findings /tmp/wperf-before/findings.json \
+            --collect /tmp/wperf-before/collect.json --probe /tmp/wperf-before/probe.json \
+            --ai-analysis examples/ai-analysis.sample.json --out-dir /tmp/wperf-before
+          python3 scripts/run_audit.py --url http://127.0.0.1:8767 --out-dir /tmp/wperf-after --runs 2 --allow-private
+          python3 scripts/compare.py --before /tmp/wperf-before/findings.json --after /tmp/wperf-after/findings.json \
+            --before-collect /tmp/wperf-before/collect.json --after-collect /tmp/wperf-after/collect.json \
+            --out /tmp/wperf-diff.md --strict
+          python3 - <<'PY'
+          import json
+          before = json.load(open('/tmp/wperf-before/findings.json', encoding='utf-8'))
+          after = json.load(open('/tmp/wperf-after/findings.json', encoding='utf-8'))
+          bc = json.load(open('/tmp/wperf-before/collect.json', encoding='utf-8'))
+          ac = json.load(open('/tmp/wperf-after/collect.json', encoding='utf-8'))
+          for tag, r in (('before', before), ('after', after)):
+              assert len(r['findings']) == 68, f"{tag}: expected 68 findings, got {len(r['findings'])}"
+          b_fail = sum(1 for f in before['findings'] if f['status'] == 'fail')
+          a_fail = sum(1 for f in after['findings'] if f['status'] == 'fail')
+          assert b_fail >= 25, f"slow-site should trigger >=25 fails, got {b_fail}"
+          assert a_fail < b_fail, f"fast-site should reduce fails: {b_fail} -> {a_fail}"
+          b_lcp = bc['metrics_summary']['largest-contentful-paint']['p75']
+          a_lcp = ac['metrics_summary']['largest-contentful-paint']['p75']
+          assert a_lcp < b_lcp, f"LCP should improve: {b_lcp} -> {a_lcp}"
+          print(f'fixture assertions passed: fails {b_fail} -> {a_fail}, LCP {b_lcp:.0f}ms -> {a_lcp:.0f}ms')
+          PY
