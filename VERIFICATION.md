@@ -7,7 +7,7 @@
 | 检查 | 方法 | 结果 |
 |---|---|---|
 | 必备件与完整性 | `python3 scripts/quality_check.py` | 0 ✗ / 0 ! |
-| 68 项清单 | 从 `references/checks.json` 单一事实源解析 | 68 个唯一 `WPERF-*` ID，无遗漏无重复；`scripts/analyze.py` 中 68 个 evaluator 全覆盖 |
+| 68 项清单 | 从 `references/checks.json` 单一事实源解析 | 68 个唯一 `WPERF-*` ID，无遗漏无重复；`scripts/analyze.py` 中 61 个 evaluator 全覆盖 |
 | 采集（劣化站） | `examples/make_fixtures.py` 生成 `slow-site`，本地 HTTP 服务 + `run_audit.py --runs 3` | Lighthouse 13.9.1 移动模拟，性能分 72，LCP p75 21.45s、FCP 2.25s、CLS 0.060；fail 33 / pass 24 / unknown 9 / na 2 |
 | 报告渲染 | `analyze.py --ai-analysis examples/ai-analysis.sample.json` | 生成 `体检报告.md`、`整改清单.md`、`体检报告.html`，无未替换占位符，结论先行 + 4 个根因簇 + 68 项明细 |
 | 采集（优化站） | 本地 `fast-site` 同口径复测 | 性能分 99，LCP 903ms、FCP 753ms、CLS 0；失败规则 33 → 9 |

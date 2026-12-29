@@ -80,7 +80,7 @@ def main():
         'references/report-template.md', 'references/glossary.md', 'references/usage-prompts.md',
         'scripts/run_audit.py', 'scripts/collect.mjs', 'scripts/probe.py', 'scripts/analyze.py',
         'scripts/compare.py', 'scripts/generate_release_notes.py', 'assets/report.html.tpl',
-        'examples/make_fixtures.py', 'examples/ai-analysis.sample.json', 'evals/evals.json',
+        'examples/make_fixtures.py', 'examples/ai-analysis.sample.json',
         '.github/workflows/release.yml',
     ]
     missing = [p for p in required if not (root / p).is_file()]

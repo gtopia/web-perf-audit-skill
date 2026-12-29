@@ -13,7 +13,6 @@ import html
 import json
 import os
 import re
-import sys
 import time
 import urllib.parse
 
@@ -49,15 +48,6 @@ def short(u, n=120):
 
 def audit(lhr, key):
     return (lhr.get('audits') or {}).get(key)
-
-
-def items_of(a):
-    if not a: return []
-    d = a.get('details') or {}
-    it = d.get('items')
-    if isinstance(it, list): return it
-    if isinstance(it, dict): return list(it.values())
-    return []
 
 
 def table_items(a):

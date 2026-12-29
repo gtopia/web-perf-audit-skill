@@ -115,7 +115,6 @@ web-perf-audit-skill/          # repository root is the Skill directory
 ├── references/                   # checks.json / checks.md, methodology, report-template, glossary, usage-prompts
 ├── scripts/                      # run_audit.py, collect.mjs, probe.py, analyze.py, compare.py, generate_release_notes.py, quality_check.py
 ├── examples/                     # make_fixtures.py, ai-analysis.sample.json
-├── evals/evals.json              # 3 evaluation scenarios
 ├── assets/report.html.tpl        # Self-contained HTML report template
 └── .github/workflows/
     ├── ci.yml                    # Quality gate + fixture end-to-end checks

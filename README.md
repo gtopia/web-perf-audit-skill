@@ -192,8 +192,6 @@ web-perf-audit-skill/          # 仓库根目录即 Skill 目录
 ├── examples/
 │   ├── make_fixtures.py          # 生成劣化站 / 优化站两个本地样例
 │   └── ai-analysis.sample.json   # AI 归因完整示例
-├── evals/
-│   └── evals.json                # 3 组场景断言
 ├── assets/
 │   └── report.html.tpl           # 单文件 HTML 报告模板
 └── .github/workflows/

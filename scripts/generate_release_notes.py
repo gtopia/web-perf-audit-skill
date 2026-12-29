@@ -34,8 +34,6 @@ CATEGORIES: List[Tuple[str, str]] = [
     ("maintenance", "质量与工程"),
     ("other", "其他变更"),
 ]
-CATEGORY_TITLES = dict(CATEGORIES)
-
 CONVENTIONAL_TYPES = {
     "feat": "features",
     "fix": "fixes",
@@ -88,7 +86,7 @@ SUBJECT_RULES: List[Tuple[str, re.Pattern]] = [
 
 DOC_PATH = re.compile(r"^(?:README|CHANGELOG|CONTRIBUTING|VERIFICATION|LICENSE)|\.md$", re.I)
 MAINT_PATH = re.compile(r"^\.github/|^\.gitignore$|^package\.json$|quality_check\.py$|make_fixtures\.py$|generate_release_notes\.py$")
-RULE_PATH = re.compile(r"^references/(?:checks\.json|checks\.md)$|^scripts/(?:analyze\.py|compare\.py)$|^evals/")
+RULE_PATH = re.compile(r"^references/(?:checks\.json|checks\.md)$|^scripts/(?:analyze\.py|compare\.py)$")
 CODE_PATH = re.compile(r"^(?:scripts/|examples/|assets/)")
 
 
